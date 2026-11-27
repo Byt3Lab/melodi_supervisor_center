@@ -1,0 +1,30 @@
+.melodi-supervisor-center {
+  .sup-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .sup-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    word-break: break-all;
+  }
+
+  .sup-status-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    display: inline-block;
+
+    &.is-online {
+      background: var(--ds-success, #16a34a);
+    }
+
+    &.is-offline {
+      background: var(--ds-danger, #dc2626);
+    }
+  }
+}

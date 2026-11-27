@@ -1,0 +1,249 @@
+<link rel="stylesheet" href="{{ _url('static', {'module': 'melodi_supervisor_center', 'path': ['spa', 'center.css']}) }}">
+
+<div class="container-fluid py-3 melodi-supervisor-center">
+  <div id="melodi-supervisor-center-app">
+    <div class="ds-card p-4 shadow-sm">
+      <div class="ds-skeleton-line mb-3" style="width: 260px; height: 28px;"></div>
+      <div class="ds-skeleton-line mb-2" style="height: 90px;"></div>
+      <div class="ds-skeleton-line" style="height: 120px;"></div>
+    </div>
+  </div>
+</div>
+
+<template id="tpl-supervisor-center-spa">
+  <div>
+    <div class="ds-page-header mb-4">
+      <div class="ds-page-header-title-box">
+        <h1 class="ds-page-header-title mb-1">{{ t('supervisor_center.title', 'MELODI Supervisor Center') }}</h1>
+        <p class="ds-page-header-subtitle mb-0">{{ t('supervisor_center.subtitle', 'Orchestration sécurisée des instances MELODI centrales, artefacts signés et déploiements progressifs.') }}</p>
+      </div>
+      <div class="ds-page-header-actions ds-scroll-x">
+        <button type="button" class="ds-btn ds-btn-primary flex-shrink-0" @click="generateOtp()">
+          {{ t('supervisor_center.generate_otp', 'Générer un jeton OTP') }}
+        </button>
+        <button type="button" class="ds-btn ds-btn-secondary flex-shrink-0" @click="refreshAll" :disabled="loading">
+          <span v-if="loading" class="ds-spinner ds-spinner-sm me-1" aria-hidden="true"></span>
+          {{ t('supervisor_center.refresh', 'Rafraîchir') }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="error" class="ds-alert ds-alert-danger mb-3" role="alert">[[ error ]]</div>
+    <div v-if="successMsg" class="ds-alert ds-alert-success mb-3" role="status">[[ successMsg ]]</div>
+
+    <div v-if="generatedOtp" class="ds-card p-3 mb-4 border border-primary">
+      <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2">
+        <div>
+          <div class="fw-semibold mb-1">{{ t('supervisor_center.otp_notice', 'Copiez ce jeton maintenant : il est à usage unique, expire sous 15 minutes et ne sera plus affiché.') }}</div>
+          <code class="sup-mono d-block p-2 rounded bg-light">[[ generatedOtp.token ]]</code>
+        </div>
+        <button type="button" class="ds-btn ds-btn-outline ds-btn-sm flex-shrink-0" @click="copyOtp">Copier</button>
+      </div>
+    </div>
+
+    <div class="sup-tabs mb-4">
+      <button type="button" class="ds-btn flex-shrink-0" :class="activeTab === 'instances' ? 'ds-btn-primary' : 'ds-btn-outline'" @click="setTab('instances')">
+        {{ t('supervisor_center.tab_instances', 'Instances & Flotte') }} ([[ instances.length ]])
+      </button>
+      <button type="button" class="ds-btn flex-shrink-0" :class="activeTab === 'clusters' ? 'ds-btn-primary' : 'ds-btn-outline'" @click="setTab('clusters')">
+        {{ t('supervisor_center.tab_clusters', 'Clusters & Schémas') }} ([[ clusters.length ]])
+      </button>
+      <button type="button" class="ds-btn flex-shrink-0" :class="activeTab === 'artifacts' ? 'ds-btn-primary' : 'ds-btn-outline'" @click="setTab('artifacts')">
+        {{ t('supervisor_center.tab_artifacts', 'Artefacts (.zip)') }} ([[ artifacts.length ]])
+      </button>
+      <button type="button" class="ds-btn flex-shrink-0" :class="activeTab === 'audit' ? 'ds-btn-primary' : 'ds-btn-outline'" @click="setTab('audit')">
+        {{ t('supervisor_center.tab_audit', 'Déploiements & Audit') }}
+      </button>
+    </div>
+
+    <!-- TAB: INSTANCES -->
+    <div v-if="activeTab === 'instances'" class="row g-3">
+      <div v-if="instances.length === 0" class="col-12">
+        <div class="ds-card p-4 text-center text-muted">{{ t('supervisor_center.no_instances', 'Aucune instance enrôlée pour le moment.') }}</div>
+      </div>
+      <div v-for="inst in instances" :key="inst.id" class="col-12 col-lg-6">
+        <div class="ds-card p-3 h-100 d-flex flex-column justify-content-between gap-3">
+          <div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="sup-status-dot" :class="inst.online ? 'is-online' : 'is-offline'"></span>
+                <strong class="fs-6">[[ inst.name ]]</strong>
+              </div>
+              <span class="ds-badge" :class="inst.status === 'active' ? 'ds-badge-success' : 'ds-badge-danger'">[[ inst.status ]]</span>
+            </div>
+            <div class="small text-muted mb-2">
+              Host: <strong>[[ inst.hostname || '-' ]]</strong> · IP: <span class="sup-mono">[[ inst.ip_address || '-' ]]</span> · Core: <strong>[[ inst.core_version || '-' ]]</strong>
+            </div>
+            <div class="small text-muted">
+              Boot TS: <span class="sup-mono">[[ inst.boot_ts || '-' ]]</span> · Sync: <strong>[[ inst.last_sync_status || '-' ]]</strong> (v[[ inst.synced_manifest_version ]]/v[[ inst.manifest_version ]])
+            </div>
+            <div v-if="inst.last_error" class="ds-alert ds-alert-danger mt-2 mb-0 py-1 px-2 small">[[ inst.last_error ]]</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="sendCommand(inst.id, 'sync')" :disabled="inst.status !== 'active'">Sync</button>
+            <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="sendCommand(inst.id, 'soft_reload')" :disabled="inst.status !== 'active'">Soft Reload</button>
+            <button type="button" class="ds-btn ds-btn-secondary ds-btn-sm" @click="sendCommand(inst.id, 'restart')" :disabled="inst.status !== 'active'">Redémarrer</button>
+            <button v-if="inst.status === 'active'" type="button" class="ds-btn ds-btn-danger ds-btn-sm ms-auto" @click="setInstanceStatus(inst.id, 'revoked')">Révoquer</button>
+            <button v-else type="button" class="ds-btn ds-btn-primary ds-btn-sm ms-auto" @click="setInstanceStatus(inst.id, 'active')">Réactiver</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: CLUSTERS -->
+    <div v-if="activeTab === 'clusters'" class="row g-3">
+      <div class="col-12">
+        <div class="ds-card p-3">
+          <h5 class="mb-3">{{ t('supervisor_center.create_cluster', 'Créer un cluster') }}</h5>
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+              <label class="form-label small mb-1">Nom</label>
+              <input type="text" class="ds-input w-100" v-model="newCluster.name" placeholder="ex: Production Europe">
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label small mb-1">Description</label>
+              <input type="text" class="ds-input w-100" v-model="newCluster.description" placeholder="Groupe d'instances centrales">
+            </div>
+            <div class="col-12 col-md-3">
+              <button type="button" class="ds-btn ds-btn-primary w-100" @click="createCluster">{{ t('supervisor_center.create_cluster', 'Créer un cluster') }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-if="clusters.length === 0" class="col-12">
+        <div class="ds-card p-4 text-center text-muted">{{ t('supervisor_center.no_clusters', 'Aucun cluster créé (les instances peuvent aussi être gérées individuellement).') }}</div>
+      </div>
+      <div v-for="cls in clusters" :key="cls.id" class="col-12 col-md-6">
+        <div class="ds-card p-3 h-100 d-flex flex-column justify-content-between gap-2">
+          <div>
+            <div class="d-flex align-items-center justify-content-between mb-1">
+              <strong>[[ cls.name ]]</strong>
+              <span class="ds-badge ds-badge-primary">Manifest v[[ cls.manifest_version ]]</span>
+            </div>
+            <p class="small text-muted mb-2">[[ cls.description || cls.slug ]]</p>
+            <div class="small">Modules cibles : <strong>[[ (cls.modules_schema || []).length ]]</strong> · Core : <strong>[[ cls.target_core_version || '-' ]]</strong></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <button type="button" class="ds-btn ds-btn-outline ds-btn-sm" @click="generateOtp(cls.id)">Jeton OTP pour ce cluster</button>
+            <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" @click="startRollingDeployment(cls.id)">{{ t('supervisor_center.rolling_deploy', 'Lancer un Rolling Update') }}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: ARTIFACTS -->
+    <div v-if="activeTab === 'artifacts'" class="row g-3">
+      <div class="col-12">
+        <div class="ds-card p-3">
+          <h5 class="mb-3">{{ t('supervisor_center.upload_artifact', 'Publier un artefact (.zip)') }}</h5>
+          <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-2">
+              <label class="form-label small mb-1">Type</label>
+              <select class="ds-input w-100" v-model="uploadForm.kind">
+                <option value="module">Module</option>
+                <option value="core">Core</option>
+                <option value="language">Langue</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">Nom (optionnel)</label>
+              <input type="text" class="ds-input w-100" v-model="uploadForm.name" placeholder="ex: melodi_invoicing">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small mb-1">Version</label>
+              <input type="text" class="ds-input w-100" v-model="uploadForm.version" placeholder="1.0.0">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1">Archive ZIP</label>
+              <input type="file" accept=".zip" class="ds-input w-100" @change="onFileChange">
+            </div>
+            <div class="col-12 col-md-2">
+              <button type="button" class="ds-btn ds-btn-primary w-100" @click="uploadArtifact" :disabled="!uploadForm.file">Publier</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="ds-card p-3 table-responsive">
+          <table class="ds-table w-100">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Nom</th>
+                <th>Version</th>
+                <th>SHA-256</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="artifacts.length === 0">
+                <td colspan="4" class="text-center text-muted py-3">{{ t('supervisor_center.no_artifacts', 'Aucun artefact publié.') }}</td>
+              </tr>
+              <tr v-for="art in artifacts" :key="art.id">
+                <td><span class="ds-badge ds-badge-secondary">[[ art.kind ]]</span></td>
+                <td><strong>[[ art.name ]]</strong></td>
+                <td>[[ art.version ]]</td>
+                <td class="sup-mono">[[ art.sha256 ]]</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: DEPLOYMENTS & AUDIT -->
+    <div v-if="activeTab === 'audit'" class="row g-3">
+      <div class="col-12">
+        <div class="ds-card p-3 table-responsive">
+          <h5 class="mb-3">Déploiements Rolling Update</h5>
+          <table class="ds-table w-100">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Statut</th>
+                <th>Manifest</th>
+                <th>Circuit Breaker</th>
+                <th>Résumé</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="dep in deployments" :key="dep.id">
+                <td class="sup-mono">[[ dep.id ]]</td>
+                <td><span class="ds-badge" :class="dep.status === 'completed' ? 'ds-badge-success' : (dep.status === 'halted' ? 'ds-badge-danger' : 'ds-badge-primary')">[[ dep.status ]]</span></td>
+                <td>v[[ dep.manifest_version ]]</td>
+                <td>[[ dep.circuit_breaker_triggered ? 'DÉCLENCHÉ' : 'OK' ]]</td>
+                <td>[[ dep.summary || '-' ]]</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="ds-card p-3 table-responsive">
+          <h5 class="mb-3">Journal d'Audit Sécurité</h5>
+          <table class="ds-table w-100">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Action</th>
+                <th>Acteur / Instance</th>
+                <th>Statut</th>
+                <th>IP</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="log in auditLogs" :key="log.id">
+                <td class="small">[[ log.created_at ]]</td>
+                <td class="sup-mono">[[ log.action ]]</td>
+                <td class="small">[[ log.actor || log.instance_id || '-' ]]</td>
+                <td><span class="ds-badge" :class="log.status === 'ok' ? 'ds-badge-success' : 'ds-badge-danger'">[[ log.status ]]</span></td>
+                <td class="sup-mono">[[ log.ip_address || '-' ]]</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script type="module" src="{{ _url('static', {'module': 'melodi_supervisor_center', 'path': ['spa', 'app.js']}) }}"></script>

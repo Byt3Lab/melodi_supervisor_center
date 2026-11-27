@@ -1,0 +1,13 @@
+{
+  "name": "melodi_supervisor_center",
+  "title": "MELODI Supervisor Center",
+  "version": "1.0.0",
+  "description": "Orchestrateur central sécurisé pour la gestion, la synchronisation de schéma et les mises à jour (Core, modules, langues) de plusieurs instances MELODI centrales.",
+  "author": "Byt3Lab",
+  "type_distribution": "central",
+  "icon": "name=hub&fill=4f46e5",
+  "depends": [
+    "base"
+  ],
+  "depends_python": []
+}

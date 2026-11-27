@@ -1,0 +1,17 @@
+{
+  "supervisor_center.title": "MELODI Supervisor Center",
+  "supervisor_center.subtitle": "Secure orchestration of central MELODI instances, signed artifacts, and rolling deployments.",
+  "supervisor_center.tab_instances": "Instances & Fleet",
+  "supervisor_center.tab_clusters": "Clusters & Schemas",
+  "supervisor_center.tab_artifacts": "Artifacts (.zip)",
+  "supervisor_center.tab_audit": "Deployments & Audit",
+  "supervisor_center.generate_otp": "Generate OTP Token",
+  "supervisor_center.refresh": "Refresh",
+  "supervisor_center.no_instances": "No instances enrolled yet.",
+  "supervisor_center.no_clusters": "No clusters created yet (instances can also be managed individually).",
+  "supervisor_center.no_artifacts": "No artifacts published yet.",
+  "supervisor_center.upload_artifact": "Publish Artifact (.zip)",
+  "supervisor_center.create_cluster": "Create Cluster",
+  "supervisor_center.rolling_deploy": "Start Rolling Update",
+  "supervisor_center.otp_notice": "Copy this token now: it is single-use, expires in 15 minutes, and will not be shown again."
+}

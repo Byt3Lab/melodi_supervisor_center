@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+from core.module import ApplicationModule, Permission
+from modules.melodi_supervisor_center.controllers.api import SupervisorCenterAPIController
+from modules.melodi_supervisor_center.controllers.web import SupervisorCenterWebController
+from modules.melodi_supervisor_center.models import (
+    SupervisorArtifactModel,
+    SupervisorAuditLogModel,
+    SupervisorClusterModel,
+    SupervisorDeploymentModel,
+    SupervisorDeploymentStepModel,
+    SupervisorEnrollmentTokenModel,
+    SupervisorInstanceModel,
+)
+
+
+class MelodiSupervisorCenterModule(ApplicationModule):
+    def __init__(self):
+        super().__init__(name="melodi_supervisor_center", router_name="melodi_supervisor_center")
+
+    def _get_permissions(self):
+        return [
+            Permission(self, "fleet:read", description="Consulter les instances, clusters et déploiements"),
+            Permission(self, "fleet:manage", description="Enrôler, suspendre, révoquer et piloter les instances"),
+            Permission(self, "artifacts:read", description="Consulter les artefacts publiés"),
+            Permission(self, "artifacts:manage", description="Téléverser et publier des artefacts (Core, modules, langues)"),
+            Permission(self, "deployments:manage", description="Lancer des déploiements Rolling Update"),
+            Permission(self, "audit:read", description="Consulter le journal d'audit de sécurité"),
+        ]
+
+    async def run_dev_migrations(self):
+        await self.app.db.create_all([
+            SupervisorClusterModel,
+            SupervisorInstanceModel,
+            SupervisorEnrollmentTokenModel,
+            SupervisorArtifactModel,
+            SupervisorDeploymentModel,
+            SupervisorDeploymentStepModel,
+            SupervisorAuditLogModel,
+        ])
+
+    async def load(self):
+        # 0. Créer les tables si absentes (idempotent)
+        await self.run_dev_migrations()
+
+        # 1. Routes Agent publiques (authentifiées par OTP ou signature HMAC-SHA256 + Anti-Replay)
+        self.api_router.add_route("/agent/pair", SupervisorCenterAPIController.agent_pair, methods=["POST"])
+        self.api_router.add_route("/agent/heartbeat", SupervisorCenterAPIController.agent_heartbeat, methods=["POST"])
+        self.api_router.add_route("/agent/manifest", SupervisorCenterAPIController.agent_manifest, methods=["GET"])
+        self.api_router.add_route("/agent/artifacts/<artifact_id>/download", SupervisorCenterAPIController.agent_download_artifact, methods=["GET"])
+        self.api_router.add_route("/agent/report", SupervisorCenterAPIController.agent_report, methods=["POST"])
+
+        # 2. Routes Admin SPA (JWT + RBAC)
+        for router in (self.api_router, self.api_admin_router):
+            router.add_route("/instances", SupervisorCenterAPIController.list_instances_api, methods=["GET"])
+            router.add_route("/instances/<instance_id>/status", SupervisorCenterAPIController.set_instance_status_api, methods=["POST"])
+            router.add_route("/instances/<instance_id>/schema", SupervisorCenterAPIController.update_instance_schema_api, methods=["POST"])
+            router.add_route("/instances/<instance_id>/command", SupervisorCenterAPIController.queue_command_api, methods=["POST"])
+            router.add_route("/clusters", SupervisorCenterAPIController.list_clusters_api, methods=["GET"])
+            router.add_route("/clusters", SupervisorCenterAPIController.create_cluster_api, methods=["POST"])
+            router.add_route("/clusters/<cluster_id>/schema", SupervisorCenterAPIController.update_cluster_api, methods=["POST"])
+            router.add_route("/enrollment-tokens", SupervisorCenterAPIController.create_enrollment_token_api, methods=["POST"])
+            router.add_route("/artifacts", SupervisorCenterAPIController.list_artifacts_api, methods=["GET"])
+            router.add_route("/artifacts", SupervisorCenterAPIController.upload_artifact_api, methods=["POST"])
+            router.add_route("/deployments", SupervisorCenterAPIController.list_deployments_api, methods=["GET"])
+            router.add_route("/deployments", SupervisorCenterAPIController.start_deployment_api, methods=["POST"])
+            router.add_route("/audit-logs", SupervisorCenterAPIController.list_audit_logs_api, methods=["GET"])
+
+        # 3. Web SPA Shell
+        self.admin_router.add_route("/", SupervisorCenterWebController.index, methods=["GET"])
+
+        # 4. Navigation
+        self.register_navigation(
+            id="melodi_supervisor_center_root",
+            label="Supervisor Center",
+            icon="name=hub&fill=white",
+            url="/admin/melodi_supervisor_center/",
+            priority=48,
+            required_permission="melodi_supervisor_center.fleet:read",
+            children=[
+                {"label": "Instances & Flotte", "icon": "name=dns&fill=white", "url": "/admin/melodi_supervisor_center/#/instances", "required_permission": "melodi_supervisor_center.fleet:read"},
+                {"label": "Clusters & Schémas", "icon": "name=hub&fill=white", "url": "/admin/melodi_supervisor_center/#/clusters", "required_permission": "melodi_supervisor_center.fleet:read"},
+                {"label": "Artefacts (.zip)", "icon": "name=inventory_2&fill=white", "url": "/admin/melodi_supervisor_center/#/artifacts", "required_permission": "melodi_supervisor_center.artifacts:read"},
+                {"label": "Déploiements & Audit", "icon": "name=shield&fill=white", "url": "/admin/melodi_supervisor_center/#/audit", "required_permission": "melodi_supervisor_center.audit:read"},
+            ],
+        )
+
+
+module = MelodiSupervisorCenterModule()
