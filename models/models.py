@@ -17,6 +17,7 @@ class SupervisorClusterModel(BaseModel):
     target_core_artifact_id = Column(String(64), nullable=True)
     modules_schema_json = Column(Text, nullable=False, default="[]")
     languages_schema_json = Column(Text, nullable=False, default="[]")
+    cluster_sync_config_json = Column(Text, nullable=True)
     manifest_version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)

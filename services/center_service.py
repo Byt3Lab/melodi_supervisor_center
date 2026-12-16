@@ -128,6 +128,10 @@ class SupervisorCenterService(Service):
                 cluster.modules_schema_json = json.dumps(data["modules_schema"] or [], ensure_ascii=False)
             if "languages_schema" in data:
                 cluster.languages_schema_json = json.dumps(data["languages_schema"] or [], ensure_ascii=False)
+            if "cluster_sync" in data:
+                cluster.cluster_sync_config_json = (
+                    json.dumps(data["cluster_sync"], ensure_ascii=False) if data["cluster_sync"] else None
+                )
 
             cluster.manifest_version = int(cluster.manifest_version or 0) + 1
             cluster.updated_at = datetime.utcnow()
@@ -406,6 +410,7 @@ class SupervisorCenterService(Service):
             target_core_artifact_id = inst.target_core_artifact_id
             modules_schema = json.loads(inst.modules_schema_json or "[]") if inst.modules_schema_json else []
             languages_schema = json.loads(inst.languages_schema_json or "[]") if inst.languages_schema_json else []
+            cluster_sync_config = None
             manifest_version = int(inst.manifest_version or 1)
 
             if inst.cluster_id:
@@ -416,6 +421,11 @@ class SupervisorCenterService(Service):
                     target_core_artifact_id = cluster.target_core_artifact_id
                     modules_schema = json.loads(cluster.modules_schema_json or "[]")
                     languages_schema = json.loads(cluster.languages_schema_json or "[]")
+                    if getattr(cluster, "cluster_sync_config_json", None):
+                        try:
+                            cluster_sync_config = json.loads(cluster.cluster_sync_config_json)
+                        except Exception:
+                            cluster_sync_config = None
                     manifest_version = int(cluster.manifest_version or 1)
 
             # Enrichir les entrées avec les sha256 des artefacts existants
@@ -460,6 +470,7 @@ class SupervisorCenterService(Service):
                 "core": core_section,
                 "modules": enriched_modules,
                 "languages": enriched_langs,
+                "cluster_sync": cluster_sync_config,
             }
             signature = sec.sign_manifest(shared_secret, manifest_payload)
 
@@ -829,6 +840,7 @@ class SupervisorCenterService(Service):
             "target_core_artifact_id": c.target_core_artifact_id,
             "modules_schema": json.loads(c.modules_schema_json or "[]"),
             "languages_schema": json.loads(c.languages_schema_json or "[]"),
+            "cluster_sync": json.loads(c.cluster_sync_config_json) if getattr(c, "cluster_sync_config_json", None) else None,
             "manifest_version": c.manifest_version,
             "created_at": c.created_at.isoformat() if c.created_at else None,
             "updated_at": c.updated_at.isoformat() if c.updated_at else None,
