@@ -111,7 +111,7 @@ class SupervisorDeploymentStepModel(BaseModel):
     new_boot_ts = Column(String(32), nullable=True)
     status = Column(String(32), nullable=False, default="pending")  # pending | dispatched | succeeded | failed | skipped
     error_message = Column(Text, nullable=True)
-    started_at = Column(DateTime, nullable=True)
+    started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     finished_at = Column(DateTime, nullable=True)
 
 
@@ -125,4 +125,4 @@ class SupervisorAuditLogModel(BaseModel):
     status = Column(String(32), nullable=False, default="ok")
     ip_address = Column(String(64), nullable=True)
     details_json = Column(Text, nullable=False, default="{}")
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

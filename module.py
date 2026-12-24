@@ -29,6 +29,27 @@ class MelodiSupervisorCenterModule(ApplicationModule):
         ]
 
     async def run_dev_migrations(self):
+        if getattr(self.app, "db", None) is not None and self.app.db.is_postgresql():
+            import importlib
+            from core.db.partitioning import ensure_partitioned_table_pg
+            from modules.melodi_supervisor_center.config import SupervisorCenterTables
+            mig_mod = importlib.import_module(
+                "modules.melodi_supervisor_center.migrations.001_partition_supervisor_logs"
+            )
+            async with self.app.db.get_session() as session:
+                await ensure_partitioned_table_pg(
+                    session,
+                    SupervisorCenterTables.AUDIT_LOGS,
+                    mig_mod.SUPERVISOR_AUDIT_LOGS_PG_DDL,
+                    index_sqls=mig_mod.SUPERVISOR_AUDIT_LOGS_PG_INDEXES,
+                )
+                await ensure_partitioned_table_pg(
+                    session,
+                    SupervisorCenterTables.DEPLOYMENT_STEPS,
+                    mig_mod.SUPERVISOR_DEPLOYMENT_STEPS_PG_DDL,
+                    index_sqls=mig_mod.SUPERVISOR_DEPLOYMENT_STEPS_PG_INDEXES,
+                )
+                await session.commit()
         await self.app.db.create_all([
             SupervisorClusterModel,
             SupervisorInstanceModel,
@@ -42,6 +63,31 @@ class MelodiSupervisorCenterModule(ApplicationModule):
     async def load(self):
         # 0. Créer les tables si absentes (idempotent)
         await self.run_dev_migrations()
+
+        try:
+            from modules.melodi_supervisor_center.config import SupervisorCenterTables
+            self.register_partitioned_table(
+                table_name=SupervisorCenterTables.AUDIT_LOGS,
+                column="created_at",
+                interval="monthly",
+                precreate=3,
+                create_default=True,
+                retention_periods=24,
+                retention_action="detach",
+                description="Audit des opérations de supervision cluster",
+            )
+            self.register_partitioned_table(
+                table_name=SupervisorCenterTables.DEPLOYMENT_STEPS,
+                column="started_at",
+                interval="monthly",
+                precreate=3,
+                create_default=True,
+                retention_periods=12,
+                retention_action="detach",
+                description="Traces d'étapes de déploiement cluster",
+            )
+        except Exception:
+            pass
 
         # 1. Routes Agent publiques (authentifiées par OTP ou signature HMAC-SHA256 + Anti-Replay)
         self.api_router.add_route("/agent/pair", SupervisorCenterAPIController.agent_pair, methods=["POST"])
