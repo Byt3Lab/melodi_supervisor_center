@@ -31,12 +31,104 @@ function startCenterApp() {
         generatedOtp: null as any,
         newCluster: { name: '', description: '' },
         uploadForm: { kind: 'module', name: '', version: '', file: null as File | null },
+        instancesPage: 1,
+        instancesPerPage: 20,
+        clustersPage: 1,
+        clustersPerPage: 20,
+        artifactsPage: 1,
+        artifactsPerPage: 20,
+        deploymentsPage: 1,
+        deploymentsPerPage: 20,
+        auditPage: 1,
+        auditPerPage: 20,
       };
+    },
+    computed: {
+      paginatedInstances(): any[] {
+        const list = this.instances || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.instancesPage, this.instancesPerPage);
+        }
+        const start = (this.instancesPage - 1) * this.instancesPerPage;
+        return list.slice(start, start + this.instancesPerPage);
+      },
+      paginatedClusters(): any[] {
+        const list = this.clusters || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.clustersPage, this.clustersPerPage);
+        }
+        const start = (this.clustersPage - 1) * this.clustersPerPage;
+        return list.slice(start, start + this.clustersPerPage);
+      },
+      paginatedArtifacts(): any[] {
+        const list = this.artifacts || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.artifactsPage, this.artifactsPerPage);
+        }
+        const start = (this.artifactsPage - 1) * this.artifactsPerPage;
+        return list.slice(start, start + this.artifactsPerPage);
+      },
+      paginatedDeployments(): any[] {
+        const list = this.deployments || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.deploymentsPage, this.deploymentsPerPage);
+        }
+        const start = (this.deploymentsPage - 1) * this.deploymentsPerPage;
+        return list.slice(start, start + this.deploymentsPerPage);
+      },
+      paginatedAuditLogs(): any[] {
+        const list = this.auditLogs || [];
+        const helper = (window as any).melodi?.pagination;
+        if (helper && typeof helper.slice === 'function') {
+          return helper.slice(list, this.auditPage, this.auditPerPage);
+        }
+        const start = (this.auditPage - 1) * this.auditPerPage;
+        return list.slice(start, start + this.auditPerPage);
+      },
     },
     methods: {
       setTab(tab: string) {
         this.activeTab = tab;
         window.location.hash = `#/${tab}`;
+      },
+      onInstancesPageChange(e: CustomEvent) {
+        this.instancesPage = Number(e?.detail?.page) || 1;
+      },
+      onInstancesPerPageChange(e: CustomEvent) {
+        this.instancesPerPage = Number(e?.detail?.perPage) || 20;
+        this.instancesPage = 1;
+      },
+      onClustersPageChange(e: CustomEvent) {
+        this.clustersPage = Number(e?.detail?.page) || 1;
+      },
+      onClustersPerPageChange(e: CustomEvent) {
+        this.clustersPerPage = Number(e?.detail?.perPage) || 20;
+        this.clustersPage = 1;
+      },
+      onArtifactsPageChange(e: CustomEvent) {
+        this.artifactsPage = Number(e?.detail?.page) || 1;
+      },
+      onArtifactsPerPageChange(e: CustomEvent) {
+        this.artifactsPerPage = Number(e?.detail?.perPage) || 20;
+        this.artifactsPage = 1;
+      },
+      onDeploymentsPageChange(e: CustomEvent) {
+        this.deploymentsPage = Number(e?.detail?.page) || 1;
+      },
+      onDeploymentsPerPageChange(e: CustomEvent) {
+        this.deploymentsPerPage = Number(e?.detail?.perPage) || 20;
+        this.deploymentsPage = 1;
+      },
+      onAuditPageChange(e: CustomEvent) {
+        this.auditPage = Number(e?.detail?.page) || 1;
+      },
+      onAuditPerPageChange(e: CustomEvent) {
+        this.auditPerPage = Number(e?.detail?.perPage) || 20;
+        this.auditPage = 1;
       },
       async refreshAll() {
         this.loading = true;

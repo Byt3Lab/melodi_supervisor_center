@@ -61,7 +61,7 @@
       <div v-if="instances.length === 0" class="col-12">
         <div class="ds-card p-4 text-center text-muted">{{ t('supervisor_center.no_instances', 'Aucune instance enrôlée pour le moment.') }}</div>
       </div>
-      <div v-for="inst in instances" :key="inst.id" class="col-12 col-lg-6">
+      <div v-for="inst in paginatedInstances" :key="inst.id" class="col-12 col-lg-6">
         <div class="ds-card p-3 h-100 d-flex flex-column justify-content-between gap-3">
           <div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
@@ -88,6 +88,15 @@
           </div>
         </div>
       </div>
+      <div class="col-12">
+        <ds-pagination
+          :page="instancesPage"
+          :per-page="instancesPerPage"
+          :total="instances.length"
+          @page-change="onInstancesPageChange"
+          @per-page-change="onInstancesPerPageChange"
+        ></ds-pagination>
+      </div>
     </div>
 
     <!-- TAB: CLUSTERS -->
@@ -113,7 +122,7 @@
       <div v-if="clusters.length === 0" class="col-12">
         <div class="ds-card p-4 text-center text-muted">{{ t('supervisor_center.no_clusters', 'Aucun cluster créé (les instances peuvent aussi être gérées individuellement).') }}</div>
       </div>
-      <div v-for="cls in clusters" :key="cls.id" class="col-12 col-md-6">
+      <div v-for="cls in paginatedClusters" :key="cls.id" class="col-12 col-md-6">
         <div class="ds-card p-3 h-100 d-flex flex-column justify-content-between gap-2">
           <div>
             <div class="d-flex align-items-center justify-content-between mb-1">
@@ -128,6 +137,15 @@
             <button type="button" class="ds-btn ds-btn-primary ds-btn-sm" @click="startRollingDeployment(cls.id)">{{ t('supervisor_center.rolling_deploy', 'Lancer un Rolling Update') }}</button>
           </div>
         </div>
+      </div>
+      <div class="col-12">
+        <ds-pagination
+          :page="clustersPage"
+          :per-page="clustersPerPage"
+          :total="clusters.length"
+          @page-change="onClustersPageChange"
+          @per-page-change="onClustersPerPageChange"
+        ></ds-pagination>
       </div>
     </div>
 
@@ -164,28 +182,37 @@
         </div>
       </div>
       <div class="col-12">
-        <div class="ds-card p-3 table-responsive">
-          <table class="ds-table w-100">
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Nom</th>
-                <th>Version</th>
-                <th>SHA-256</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-if="artifacts.length === 0">
-                <td colspan="4" class="text-center text-muted py-3">{{ t('supervisor_center.no_artifacts', 'Aucun artefact publié.') }}</td>
-              </tr>
-              <tr v-for="art in artifacts" :key="art.id">
-                <td><span class="ds-badge ds-badge-secondary">[[ art.kind ]]</span></td>
-                <td><strong>[[ art.name ]]</strong></td>
-                <td>[[ art.version ]]</td>
-                <td class="sup-mono">[[ art.sha256 ]]</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="ds-card p-3">
+          <div class="table-responsive">
+            <table class="ds-table w-100">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Nom</th>
+                  <th>Version</th>
+                  <th>SHA-256</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="artifacts.length === 0">
+                  <td colspan="4" class="text-center text-muted py-3">{{ t('supervisor_center.no_artifacts', 'Aucun artefact publié.') }}</td>
+                </tr>
+                <tr v-for="art in paginatedArtifacts" :key="art.id">
+                  <td><span class="ds-badge ds-badge-secondary">[[ art.kind ]]</span></td>
+                  <td><strong>[[ art.name ]]</strong></td>
+                  <td>[[ art.version ]]</td>
+                  <td class="sup-mono">[[ art.sha256 ]]</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ds-pagination
+            :page="artifactsPage"
+            :per-page="artifactsPerPage"
+            :total="artifacts.length"
+            @page-change="onArtifactsPageChange"
+            @per-page-change="onArtifactsPerPageChange"
+          ></ds-pagination>
         </div>
       </div>
     </div>
@@ -193,53 +220,71 @@
     <!-- TAB: DEPLOYMENTS & AUDIT -->
     <div v-if="activeTab === 'audit'" class="row g-3">
       <div class="col-12">
-        <div class="ds-card p-3 table-responsive">
+        <div class="ds-card p-3">
           <h5 class="mb-3">Déploiements Rolling Update</h5>
-          <table class="ds-table w-100">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Statut</th>
-                <th>Manifest</th>
-                <th>Circuit Breaker</th>
-                <th>Résumé</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="dep in deployments" :key="dep.id">
-                <td class="sup-mono">[[ dep.id ]]</td>
-                <td><span class="ds-badge" :class="dep.status === 'completed' ? 'ds-badge-success' : (dep.status === 'halted' ? 'ds-badge-danger' : 'ds-badge-primary')">[[ dep.status ]]</span></td>
-                <td>v[[ dep.manifest_version ]]</td>
-                <td>[[ dep.circuit_breaker_triggered ? 'DÉCLENCHÉ' : 'OK' ]]</td>
-                <td>[[ dep.summary || '-' ]]</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="ds-table w-100">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Statut</th>
+                  <th>Manifest</th>
+                  <th>Circuit Breaker</th>
+                  <th>Résumé</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="dep in paginatedDeployments" :key="dep.id">
+                  <td class="sup-mono">[[ dep.id ]]</td>
+                  <td><span class="ds-badge" :class="dep.status === 'completed' ? 'ds-badge-success' : (dep.status === 'halted' ? 'ds-badge-danger' : 'ds-badge-primary')">[[ dep.status ]]</span></td>
+                  <td>v[[ dep.manifest_version ]]</td>
+                  <td>[[ dep.circuit_breaker_triggered ? 'DÉCLENCHÉ' : 'OK' ]]</td>
+                  <td>[[ dep.summary || '-' ]]</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ds-pagination
+            :page="deploymentsPage"
+            :per-page="deploymentsPerPage"
+            :total="deployments.length"
+            @page-change="onDeploymentsPageChange"
+            @per-page-change="onDeploymentsPerPageChange"
+          ></ds-pagination>
         </div>
       </div>
       <div class="col-12">
-        <div class="ds-card p-3 table-responsive">
+        <div class="ds-card p-3">
           <h5 class="mb-3">Journal d'Audit Sécurité</h5>
-          <table class="ds-table w-100">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Action</th>
-                <th>Acteur / Instance</th>
-                <th>Statut</th>
-                <th>IP</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="log in auditLogs" :key="log.id">
-                <td class="small">[[ log.created_at ]]</td>
-                <td class="sup-mono">[[ log.action ]]</td>
-                <td class="small">[[ log.actor || log.instance_id || '-' ]]</td>
-                <td><span class="ds-badge" :class="log.status === 'ok' ? 'ds-badge-success' : 'ds-badge-danger'">[[ log.status ]]</span></td>
-                <td class="sup-mono">[[ log.ip_address || '-' ]]</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-responsive">
+            <table class="ds-table w-100">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Action</th>
+                  <th>Acteur / Instance</th>
+                  <th>Statut</th>
+                  <th>IP</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="log in paginatedAuditLogs" :key="log.id">
+                  <td class="small">[[ log.created_at ]]</td>
+                  <td class="sup-mono">[[ log.action ]]</td>
+                  <td class="small">[[ log.actor || log.instance_id || '-' ]]</td>
+                  <td><span class="ds-badge" :class="log.status === 'ok' ? 'ds-badge-success' : 'ds-badge-danger'">[[ log.status ]]</span></td>
+                  <td class="sup-mono">[[ log.ip_address || '-' ]]</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <ds-pagination
+            :page="auditPage"
+            :per-page="auditPerPage"
+            :total="auditLogs.length"
+            @page-change="onAuditPageChange"
+            @per-page-change="onAuditPerPageChange"
+          ></ds-pagination>
         </div>
       </div>
     </div>

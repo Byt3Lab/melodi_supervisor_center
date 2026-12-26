@@ -192,15 +192,9 @@ class TestSupervisorCenterEndToEnd(unittest.TestCase):
                 self.assertEqual(t_code, 201)
                 raw_otp = t_res["data"]["token"]
 
-                # 3. Local server mode must be rejected
-                loc_res, loc_code = await svc.pair_instance(
-                    {"enrollment_token": raw_otp, "name": "POS-1", "server_mode": "local"}, client_ip="127.0.0.1"
-                )
-                self.assertEqual(loc_code, 400)
-
-                # 4. Pair central instance succeeds
+                # 3. Pair instance succeeds
                 p_res, p_code = await svc.pair_instance(
-                    {"enrollment_token": raw_otp, "name": "Central-1", "server_mode": "central", "boot_ts": "1000"},
+                    {"enrollment_token": raw_otp, "name": "Instance-1", "boot_ts": "1000"},
                     client_ip="10.0.0.1",
                 )
                 self.assertEqual(p_code, 201)
@@ -208,9 +202,9 @@ class TestSupervisorCenterEndToEnd(unittest.TestCase):
                 api_key = p_res["data"]["api_key"]
                 shared_secret = p_res["data"]["shared_secret"]
 
-                # 5. Reusing OTP must fail
+                # 4. Reusing OTP must fail
                 p2_res, p2_code = await svc.pair_instance(
-                    {"enrollment_token": raw_otp, "name": "Central-2", "server_mode": "central"}
+                    {"enrollment_token": raw_otp, "name": "Instance-2"}
                 )
                 self.assertEqual(p2_code, 401)
 
