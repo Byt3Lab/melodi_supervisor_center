@@ -86,7 +86,7 @@ class SupervisorArtifactsDeploymentsMixin:
     async def update_instance_status(
         self, instance_id: str, new_status: str, actor: str | None = None
     ) -> tuple[dict[str, Any], int]:
-        if new_status not in ("active", "suspended", "revoked"):
+        if new_status not in ("pending_approval", "active", "suspended", "revoked"):
             return {"success": False, "error": "Statut invalide."}, 400
         async with self.app.db.get_session() as session:
             res = await session.execute(select(SupervisorInstanceModel).filter_by(id=instance_id))
@@ -332,6 +332,9 @@ class SupervisorArtifactsDeploymentsMixin:
             "name": c.name,
             "slug": c.slug,
             "description": c.description or "",
+            "role": getattr(c, "role", None),
+            "config_profile_id": getattr(c, "config_profile_id", None),
+            "auto_approve_enrollment": bool(getattr(c, "auto_approve_enrollment", True)),
             "target_core_version": c.target_core_version,
             "target_core_artifact_id": c.target_core_artifact_id,
             "modules_schema": json.loads(c.modules_schema_json or "[]"),
@@ -347,12 +350,17 @@ class SupervisorArtifactsDeploymentsMixin:
         online = False
         if i.last_heartbeat_at:
             online = (datetime.utcnow() - i.last_heartbeat_at).total_seconds() < 60
+        try:
+            telemetry = json.loads(getattr(i, "telemetry_json", None) or "{}")
+        except Exception:
+            telemetry = {}
         return {
             "id": i.id,
             "cluster_id": i.cluster_id,
             "name": i.name,
             "hostname": i.hostname,
             "ip_address": i.ip_address,
+            "node_fingerprint": getattr(i, "node_fingerprint", None),
             "status": i.status,
             "online": online,
             "server_mode": i.server_mode,
@@ -360,6 +368,12 @@ class SupervisorArtifactsDeploymentsMixin:
             "boot_ts": i.boot_ts,
             "core_version": i.core_version,
             "is_docker": bool(i.is_docker),
+            "master_pid": getattr(i, "master_pid", None),
+            "process_count": getattr(i, "process_count", None),
+            "memory_used_mb": getattr(i, "memory_used_mb", None),
+            "memory_total_mb": getattr(i, "memory_total_mb", None),
+            "cpu_percent": getattr(i, "cpu_percent", None),
+            "telemetry": telemetry,
             "inventory": json.loads(i.inventory_json or "{}"),
             "manifest_version": i.manifest_version,
             "synced_manifest_version": i.synced_manifest_version,

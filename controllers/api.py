@@ -34,7 +34,7 @@ class SupervisorCenterAPIController:
         return response.render_json(res, status_code=code)
 
     @staticmethod
-    async def _auth_agent(request: Request):
+    async def _auth_agent(request: Request, *, allow_pending: bool = False):
         svc = SupervisorCenterService(request.module)
         headers = quart_request.headers
         body_bytes = await _get_raw_body()
@@ -48,12 +48,13 @@ class SupervisorCenterAPIController:
             signature=headers.get("X-Supervisor-Signature", ""),
             body_bytes=body_bytes,
             client_ip=getattr(quart_request, "remote_addr", None),
+            allow_pending=allow_pending,
         )
         return svc, inst, msg, code
 
     @staticmethod
     async def agent_heartbeat(request: Request, response: Response):
-        svc, inst, msg, code = await SupervisorCenterAPIController._auth_agent(request)
+        svc, inst, msg, code = await SupervisorCenterAPIController._auth_agent(request, allow_pending=True)
         if not inst:
             return response.render_json({"success": False, "error": msg}, status_code=code)
         res, st = await svc.process_heartbeat(inst.id, request.json or {}, client_ip=getattr(quart_request, "remote_addr", None))
@@ -146,14 +147,105 @@ class SupervisorCenterAPIController:
         return response.render_json(res, status_code=code)
 
     @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:read")
+    async def list_connections_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        kind = (request.query or {}).get("kind")
+        return response.render_json({"success": True, "data": await svc.list_connections(kind=kind)})
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def create_connection_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        res, code = await svc.create_connection(request.json or {}, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def update_connection_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        connection_id = request.params.get("connection_id")
+        res, code = await svc.update_connection(connection_id, request.json or {}, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def delete_connection_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        connection_id = request.params.get("connection_id")
+        res, code = await svc.delete_connection(connection_id, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def test_connection_payload_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        res, code = await svc.test_connection_payload(request.json or {}, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def test_saved_connection_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        connection_id = request.params.get("connection_id")
+        res, code = await svc.test_saved_connection(connection_id, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:read")
+    async def list_config_profiles_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        return response.render_json({"success": True, "data": await svc.list_config_profiles()})
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def create_config_profile_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        res, code = await svc.create_config_profile(request.json or {}, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def update_config_profile_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        profile_id = request.params.get("profile_id")
+        res, code = await svc.update_config_profile(profile_id, request.json or {}, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def delete_config_profile_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        profile_id = request.params.get("profile_id")
+        res, code = await svc.delete_config_profile(profile_id, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:read")
+    async def list_enrollment_tokens_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        return response.render_json({"success": True, "data": await svc.list_enrollment_tokens()})
+
+    @staticmethod
+    @require_permission("melodi_supervisor_center.fleet:manage")
+    async def revoke_enrollment_token_api(request: Request, response: Response):
+        svc = SupervisorCenterService(request.module)
+        token_id = request.params.get("token_id")
+        res, code = await svc.revoke_enrollment_token(token_id, actor=_get_actor(request))
+        return response.render_json(res, status_code=code)
+
+    @staticmethod
     @require_permission("melodi_supervisor_center.fleet:manage")
     async def create_enrollment_token_api(request: Request, response: Response):
         svc = SupervisorCenterService(request.module)
         body = request.json or {}
+        raw_max = body.get("max_uses", 1)
+        max_uses = None if raw_max in (None, "", 0, "0") else int(raw_max)
         res, code = await svc.create_enrollment_token(
             cluster_id=body.get("cluster_id"),
             label=body.get("label"),
             ttl_minutes=int(body.get("ttl_minutes", 15)),
+            max_uses=max_uses,
             actor=_get_actor(request),
         )
         return response.render_json(res, status_code=code)

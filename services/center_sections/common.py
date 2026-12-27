@@ -19,6 +19,8 @@ from modules.melodi_supervisor_center.models.models import (
     SupervisorArtifactModel,
     SupervisorAuditLogModel,
     SupervisorClusterModel,
+    SupervisorConfigProfileModel,
+    SupervisorConnectionModel,
     SupervisorDeploymentModel,
     SupervisorDeploymentStepModel,
     SupervisorEnrollmentTokenModel,

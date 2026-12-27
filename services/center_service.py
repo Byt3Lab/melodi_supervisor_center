@@ -4,12 +4,20 @@ from __future__ import annotations
 
 from .center_sections.common import *  # noqa: F401,F403
 from .center_sections import (
+    SupervisorConnectionsMixin,
+    SupervisorConfigProfilesMixin,
     SupervisorClustersAgentsMixin,
     SupervisorArtifactsDeploymentsMixin,
 )
 
 
-class SupervisorCenterService(SupervisorClustersAgentsMixin, SupervisorArtifactsDeploymentsMixin, Service):
+class SupervisorCenterService(
+    SupervisorConnectionsMixin,
+    SupervisorConfigProfilesMixin,
+    SupervisorClustersAgentsMixin,
+    SupervisorArtifactsDeploymentsMixin,
+    Service,
+):
     """Façade publique du service central ``SupervisorCenterService`` (``melodi_supervisor_center``)."""
 
     _security_instances: dict[int, SupervisorSecurityService] = {}

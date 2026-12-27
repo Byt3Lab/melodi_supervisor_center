@@ -6,6 +6,8 @@ PREFIX_TABLE = get_prefix_table(MODULE_NAME)
 
 
 class SupervisorCenterTables(BaseModuleTables):
+    CONNECTIONS = f"{PREFIX_TABLE}connections"
+    CONFIG_PROFILES = f"{PREFIX_TABLE}config_profiles"
     CLUSTERS = f"{PREFIX_TABLE}clusters"
     INSTANCES = f"{PREFIX_TABLE}instances"
     ENROLLMENT_TOKENS = f"{PREFIX_TABLE}enrollment_tokens"

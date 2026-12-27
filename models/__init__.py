@@ -1,4 +1,6 @@
 from .models import (
+    SupervisorConnectionModel,
+    SupervisorConfigProfileModel,
     SupervisorClusterModel,
     SupervisorInstanceModel,
     SupervisorEnrollmentTokenModel,
@@ -9,6 +11,8 @@ from .models import (
 )
 
 __all__ = [
+    "SupervisorConnectionModel",
+    "SupervisorConfigProfileModel",
     "SupervisorClusterModel",
     "SupervisorInstanceModel",
     "SupervisorEnrollmentTokenModel",
